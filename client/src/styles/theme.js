@@ -1,0 +1,16 @@
+export const getStyles = (dark) => ({
+  bg:         dark ? '#0a0a0a' : '#fafafa',
+  bg2:        dark ? '#111111' : '#f0f0f0',
+  bg3:        dark ? '#1a1a1a' : '#e8e8e8',
+  card:       dark ? '#141414' : '#ffffff',
+  cardBorder: dark ? '#2a2a2a' : '#e0e0e0',
+  text:       dark ? '#f0f0f0' : '#0a0a0a',
+  textMuted:  dark ? '#888888' : '#666666',
+  input:      dark ? '#1e1e1e' : '#ffffff',
+  navBg:      dark ? 'rgba(10,10,10,0.95)' : 'rgba(250,250,250,0.95)',
+  gold:       '#D4AF37',
+  goldLight:  '#F0D060',
+  goldDark:   '#A08020',
+  error:      '#e74c3c',
+  success:    '#27ae60',
+});

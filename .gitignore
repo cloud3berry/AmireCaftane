@@ -1,0 +1,14 @@
+admin/node_modules/
+client/node_modules/
+
+admin/build/
+client/build/
+
+admin/.env
+client/.env
+
+.DS_Store
+Thumbs.db
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
