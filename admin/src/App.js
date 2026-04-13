@@ -7,6 +7,7 @@ import AdminArchivePage from './pages/AdminArchivePage';
 import AdminOrdersPage from './pages/AdminOrdersPage';
 import AdminSalesPage from './pages/AdminSalesPage';
 import AdminCustomersPage from './pages/AdminCustomersPage';
+import AdminSettingsPage from './pages/AdminSettingsPage';
 import logo from './assets/logo.png';
 
 const G = '#D4AF37';
@@ -17,6 +18,7 @@ const parseAdminRoute = (pathname) => {
   if (pathname === '/products') return 'products';
   if (pathname === '/archive') return 'archive';
   if (pathname === '/customers') return 'customers';
+  if (pathname === '/settings') return 'settings';
   return 'sales';
 };
 
@@ -30,6 +32,8 @@ const adminPathForPage = (page) => {
       return '/archive';
     case 'customers':
       return '/customers';
+    case 'settings':
+      return '/settings';
     case 'sales':
     default:
       return '/';
@@ -42,6 +46,7 @@ const NAV = [
   { id: 'products', icon: 'Prod', label: 'Produits' },
   { id: 'archive', icon: 'Arc', label: 'Archives' },
   { id: 'customers', icon: 'Cli', label: 'Clients' },
+  { id: 'settings', icon: 'Cfg', label: 'Parametres' },
 ];
 
 const PAGES = {
@@ -50,6 +55,7 @@ const PAGES = {
   products: <AdminProductsPage />,
   archive: <AdminArchivePage />,
   customers: <AdminCustomersPage />,
+  settings: <AdminSettingsPage />,
 };
 
 const AdminLayout = () => {

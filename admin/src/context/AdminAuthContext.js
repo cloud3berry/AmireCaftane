@@ -55,8 +55,10 @@ export const AdminAuthProvider = ({ children }) => {
     setProfile(null);
   };
 
+  const refreshProfile = () => admin && verify(admin);
+
   return (
-    <AdminAuthContext.Provider value={{ admin, profile, loading, signIn, signOut }}>
+    <AdminAuthContext.Provider value={{ admin, profile, loading, signIn, signOut, refreshProfile }}>
       {children}
     </AdminAuthContext.Provider>
   );

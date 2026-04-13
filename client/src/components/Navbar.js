@@ -1,14 +1,28 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Logo } from './UI';
 import { useApp } from '../context/AppContext';
 import { useAuth } from '../context/AuthContext';
 import { getStyles } from '../styles/theme';
+import { getNotificationsByUser } from '../supabase/queries';
 
 const Navbar = () => {
   const { dark, setDark, page, setPage, cart, wishlist } = useApp();
   const { user, profile, signOut } = useAuth();
   const s = getStyles(dark);
   const [open, setOpen] = useState(false);
+  const [notificationCount, setNotificationCount] = useState(0);
+
+  useEffect(() => {
+    if (!user) {
+      setNotificationCount(0);
+      return;
+    }
+
+    getNotificationsByUser(user.id).then(({ data }) => {
+      const unread = (data || []).filter((notification) => !notification.read_at).length;
+      setNotificationCount(unread);
+    });
+  }, [user, page]);
 
   const link = (id, label, badge) => (
     <button
@@ -18,11 +32,11 @@ const Navbar = () => {
         background: page === id ? `linear-gradient(135deg,${s.gold},${s.goldDark})` : 'transparent',
         color: page === id ? '#000' : s.text,
         border: 'none',
-        padding: '7px 13px',
-        borderRadius: 7,
+        padding: '8px 14px',
+        borderRadius: 999,
         cursor: 'pointer',
         fontSize: 13,
-        fontWeight: 600,
+        fontWeight: 700,
         position: 'relative',
       }}
     >
@@ -62,7 +76,7 @@ const Navbar = () => {
         background: s.navBg,
         backdropFilter: 'blur(20px)',
         borderBottom: `1px solid ${s.cardBorder}`,
-        height: 68,
+        minHeight: 74,
         padding: '0 28px',
         display: 'flex',
         alignItems: 'center',
@@ -72,18 +86,21 @@ const Navbar = () => {
       <div onClick={() => setPage('home')} style={{ display: 'flex', alignItems: 'center', gap: 10, cursor: 'pointer' }}>
         <Logo size={44} />
         <div>
-          <div style={{ fontFamily: "'Playfair Display',serif", fontSize: 16, fontWeight: 700, color: s.gold, lineHeight: 1.2 }}>
+          <div style={{ fontFamily: "'Cormorant Garamond',serif", fontSize: 22, fontWeight: 700, color: s.gold, lineHeight: 1.1 }}>
             Amir El Caftane
           </div>
           <div style={{ fontSize: 9, color: s.textMuted, letterSpacing: 3, textTransform: 'uppercase' }}>Mode Marocaine</div>
         </div>
       </div>
 
-      <div style={{ display: 'flex', alignItems: 'center', gap: 3 }}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 4, flexWrap: 'wrap', justifyContent: 'flex-end' }}>
         {link('home', 'Accueil')}
         {link('products', 'Collection')}
-        {link('about', 'A Propos')}
+        {link('about', 'Maison')}
+        {link('services', 'Services')}
+        {link('faq', 'FAQ')}
         {user && link('orders', 'Commandes')}
+        {user && link('notifications', 'Alertes', notificationCount)}
         {link('wishlist', 'Favoris', wishlist.length)}
         {link('cart', 'Panier', cart.length)}
 
@@ -95,8 +112,8 @@ const Navbar = () => {
             background: 'transparent',
             border: `1px solid ${s.cardBorder}`,
             color: s.textMuted,
-            padding: '6px 10px',
-            borderRadius: 7,
+            padding: '6px 12px',
+            borderRadius: 999,
             cursor: 'pointer',
             fontSize: 12,
           }}
@@ -113,7 +130,7 @@ const Navbar = () => {
                 border: `1px solid ${s.gold}60`,
                 color: s.gold,
                 padding: '7px 14px',
-                borderRadius: 8,
+                borderRadius: 999,
                 cursor: 'pointer',
                 fontSize: 13,
                 fontWeight: 700,
@@ -137,14 +154,14 @@ const Navbar = () => {
                   right: 0,
                   background: s.card,
                   border: `1px solid ${s.cardBorder}`,
-                  borderRadius: 12,
-                  minWidth: 180,
-                  boxShadow: '0 8px 32px rgba(0,0,0,0.2)',
+                  borderRadius: 14,
+                  minWidth: 190,
+                  boxShadow: s.shadow,
                   overflow: 'hidden',
                   zIndex: 200,
                 }}
               >
-                {[['profile', 'Mon Profil'], ['orders', 'Commandes']].map(([id, lbl]) => (
+                {[['profile', 'Mon Profil'], ['orders', 'Commandes'], ['notifications', `Notifications${notificationCount ? ` (${notificationCount})` : ''}`]].map(([id, label]) => (
                   <button
                     key={id}
                     onClick={() => {
@@ -162,10 +179,10 @@ const Navbar = () => {
                       cursor: 'pointer',
                       fontSize: 14,
                     }}
-                    onMouseEnter={e => (e.target.style.background = s.bg2)}
-                    onMouseLeave={e => (e.target.style.background = 'transparent')}
+                    onMouseEnter={(event) => (event.target.style.background = s.bg2)}
+                    onMouseLeave={(event) => (event.target.style.background = 'transparent')}
                   >
-                    {lbl}
+                    {label}
                   </button>
                 ))}
                 <div style={{ height: 1, background: s.cardBorder }} />
@@ -201,7 +218,7 @@ const Navbar = () => {
               color: '#000',
               border: 'none',
               padding: '8px 18px',
-              borderRadius: 8,
+              borderRadius: 999,
               cursor: 'pointer',
               fontSize: 13,
               fontWeight: 700,

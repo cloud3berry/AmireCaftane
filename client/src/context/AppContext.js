@@ -11,6 +11,9 @@ const parseRoute = (pathname) => {
     return { page: 'product', productId: productId || null };
   }
   if (pathname === '/about') return { page: 'about', productId: null };
+  if (pathname === '/services') return { page: 'services', productId: null };
+  if (pathname === '/faq') return { page: 'faq', productId: null };
+  if (pathname === '/notifications') return { page: 'notifications', productId: null };
   if (pathname === '/auth') return { page: 'auth', productId: null };
   if (pathname === '/profile') return { page: 'profile', productId: null };
   if (pathname === '/cart') return { page: 'cart', productId: null };
@@ -30,6 +33,12 @@ const getPathForPage = (page, productId) => {
       return productId ? `/products/${encodeURIComponent(productId)}` : '/products';
     case 'about':
       return '/about';
+    case 'services':
+      return '/services';
+    case 'faq':
+      return '/faq';
+    case 'notifications':
+      return '/notifications';
     case 'auth':
       return '/auth';
     case 'profile':
@@ -136,23 +145,23 @@ export const AppProvider = ({ children }) => {
 
   const addToCart = (product, options = {}) => {
     const key = `${product.id}-${options.size}-${options.color}`;
-    setCart(prev => {
-      const existing = prev.find(x => x.cartKey === key);
+    setCart((prev) => {
+      const existing = prev.find((item) => item.cartKey === key);
       if (existing) {
-        return prev.map(x => (x.cartKey === key ? { ...x, qty: x.qty + 1 } : x));
+        return prev.map((item) => (item.cartKey === key ? { ...item, qty: item.qty + 1 } : item));
       }
       return [...prev, { ...product, ...options, cartKey: key, qty: 1 }];
     });
     showToast('Ajoute au panier');
   };
 
-  const removeFromCart = (cartKey) => setCart(prev => prev.filter(x => x.cartKey !== cartKey));
+  const removeFromCart = (cartKey) => setCart((prev) => prev.filter((item) => item.cartKey !== cartKey));
   const clearCart = () => setCart([]);
 
   const toggleWishlist = (product) => {
-    setWishlist(prev =>
-      prev.find(x => x.id === product.id)
-        ? prev.filter(x => x.id !== product.id)
+    setWishlist((prev) =>
+      prev.find((item) => item.id === product.id)
+        ? prev.filter((item) => item.id !== product.id)
         : [...prev, product]
     );
   };

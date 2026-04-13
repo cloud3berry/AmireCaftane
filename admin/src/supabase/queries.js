@@ -2,8 +2,8 @@ import { supabase } from './client';
 
 const ALLOWED_TYPES = ['caftan', 'takchita', 'jalaba'];
 const ALLOWED_CATEGORIES = ['rent', 'buy'];
-const ALLOWED_ORDER_STATUSES = ['pending', 'confirmed', 'preparing', 'shipped', 'out_for_delivery', 'delivered', 'cancelled'];
-const VALID_STATUS_TRANSITIONS = {
+export const ALLOWED_ORDER_STATUSES = ['pending', 'confirmed', 'preparing', 'shipped', 'out_for_delivery', 'delivered', 'cancelled'];
+export const VALID_STATUS_TRANSITIONS = {
   pending: ['confirmed', 'cancelled'],
   confirmed: ['preparing', 'cancelled'],
   preparing: ['shipped', 'cancelled'],
@@ -14,11 +14,33 @@ const VALID_STATUS_TRANSITIONS = {
 };
 
 const asNumber = (value) => Number.parseFloat(Number(value || 0).toFixed(2));
+const getFunctionsBaseUrl = () => `${process.env.REACT_APP_SUPABASE_URL.replace(/\/$/, '')}/functions/v1`;
+
+const invokeEmailFunction = async (payload) => {
+  try {
+    const {
+      data: { session },
+    } = await supabase.auth.getSession();
+
+    await fetch(`${getFunctionsBaseUrl()}/send-order-email`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        apikey: process.env.REACT_APP_SUPABASE_ANON_KEY,
+        Authorization: session?.access_token ? `Bearer ${session.access_token}` : '',
+      },
+      body: JSON.stringify(payload),
+    });
+  } catch {
+    return null;
+  }
+  return null;
+};
 
 const sanitizeArray = (items) =>
   [...new Set((items || []).map(item => String(item || '').trim()).filter(Boolean))];
 
-const sanitizeProductPayload = (payload) => {
+export const sanitizeProductPayload = (payload) => {
   const title = String(payload?.title || '').trim();
   const description = String(payload?.description || '').trim();
   const type = String(payload?.type || '').trim();
@@ -55,8 +77,29 @@ const sanitizeProductPayload = (payload) => {
   };
 };
 
+export const validateOrderStatusTransition = (currentStatus, nextStatus) => {
+  if (!ALLOWED_ORDER_STATUSES.includes(nextStatus)) return 'Statut invalide.';
+  if (currentStatus === nextStatus) return null;
+
+  const allowedNext = VALID_STATUS_TRANSITIONS[currentStatus] || [];
+  if (!allowedNext.includes(nextStatus)) {
+    return `Transition invalide: ${currentStatus} -> ${nextStatus}.`;
+  }
+
+  return null;
+};
+
 export const getProfile = async (userId) =>
   supabase.from('profiles').select('*').eq('id', userId).single();
+
+export const updateAdminProfile = async (userId, updates) =>
+  supabase.from('profiles').update(updates).eq('id', userId).select().single();
+
+export const getShopSettings = async () =>
+  supabase.from('shop_settings').select('*').eq('id', 1).single();
+
+export const updateShopSettings = async (payload) =>
+  supabase.from('shop_settings').update({ ...payload, updated_at: new Date().toISOString() }).eq('id', 1).select().single();
 
 export const getProducts = async () =>
   supabase.from('products').select('*').order('created_at', { ascending: false });
@@ -152,14 +195,14 @@ export const updateOrderStatus = async (orderId, status, message, adminId) => {
     return { error: { message: 'Statut invalide.' } };
   }
 
-  const { data: currentOrder, error: orderError } = await supabase.from('orders').select('id,status').eq('id', orderId).single();
+  const { data: currentOrder, error: orderError } = await supabase.from('orders').select('id,status,user_id,order_number').eq('id', orderId).single();
   if (orderError) return { error: orderError };
   if (!currentOrder) return { error: { message: 'Commande introuvable.' } };
   if (currentOrder.status === status) return { data: currentOrder, error: null };
 
-  const allowedNext = VALID_STATUS_TRANSITIONS[currentOrder.status] || [];
-  if (!allowedNext.includes(status)) {
-    return { error: { message: `Transition invalide: ${currentOrder.status} -> ${status}.` } };
+  const transitionError = validateOrderStatusTransition(currentOrder.status, status);
+  if (transitionError) {
+    return { error: { message: transitionError } };
   }
 
   const cleanMessage = String(message || '').trim() || `Statut mis a jour: ${status}.`;
@@ -168,6 +211,22 @@ export const updateOrderStatus = async (orderId, status, message, adminId) => {
 
   const { error: trackingError } = await supabase.from('order_tracking').insert([{ order_id: orderId, status, message: cleanMessage, created_by: adminId }]);
   if (trackingError) return { error: trackingError };
+
+  await supabase.from('notifications').insert([{
+    user_id: currentOrder.user_id,
+    order_id: orderId,
+    title: `Commande ${currentOrder.order_number}`,
+    message: cleanMessage,
+    type: status === 'cancelled' ? 'warning' : status === 'delivered' ? 'success' : 'info',
+  }]);
+
+  invokeEmailFunction({
+    event: 'order_status_updated',
+    orderNumber: currentOrder.order_number,
+    customerUserId: currentOrder.user_id,
+    status,
+    message: cleanMessage,
+  });
 
   return { error: null };
 };

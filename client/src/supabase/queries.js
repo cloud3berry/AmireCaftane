@@ -1,11 +1,33 @@
 import { supabase } from './client';
 
-const SUPPORTED_PAYMENT_METHODS = ['cash'];
+export const SUPPORTED_PAYMENT_METHODS = ['cash'];
 
 const asNumber = (value) => Number.parseFloat(Number(value || 0).toFixed(2));
+const getFunctionsBaseUrl = () => `${process.env.REACT_APP_SUPABASE_URL.replace(/\/$/, '')}/functions/v1`;
 
-const validatePhone = (phone) => /^[0-9+\s()-]{8,20}$/.test(phone.trim());
-const validateEmail = (email) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim());
+const invokeEmailFunction = async (payload) => {
+  try {
+    const {
+      data: { session },
+    } = await supabase.auth.getSession();
+
+    await fetch(`${getFunctionsBaseUrl()}/send-order-email`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        apikey: process.env.REACT_APP_SUPABASE_ANON_KEY,
+        Authorization: session?.access_token ? `Bearer ${session.access_token}` : '',
+      },
+      body: JSON.stringify(payload),
+    });
+  } catch {
+    return null;
+  }
+  return null;
+};
+
+export const validatePhone = (phone) => /^[0-9+\s()-]{8,20}$/.test(phone.trim());
+export const validateEmail = (email) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim());
 
 export const getProducts = async (filters = {}) => {
   let q = supabase.from('products').select('*').order('created_at', { ascending: false });
@@ -23,6 +45,10 @@ export const getProfile = async (userId) => {
   return await supabase.from('profiles').select('*').eq('id', userId).single();
 };
 
+export const getShopSettings = async () => {
+  return await supabase.from('shop_settings').select('*').eq('id', 1).single();
+};
+
 export const updateProfile = async (userId, updates) => {
   return await supabase.from('profiles').update(updates).eq('id', userId).select().single();
 };
@@ -37,7 +63,7 @@ export const uploadAvatar = async (file, userId) => {
   return { url: data.publicUrl, error: null };
 };
 
-const validateOrderInput = (order) => {
+export const validateOrderInput = (order) => {
   if (!order?.user_id) return 'Utilisateur manquant.';
   if (!order?.customer_name?.trim() || order.customer_name.trim().length < 3) return 'Nom client invalide.';
   if (!order?.customer_email?.trim() || !validateEmail(order.customer_email)) return 'Email client invalide.';
@@ -54,7 +80,7 @@ const validateOrderInput = (order) => {
   return null;
 };
 
-const normalizeOrderItems = (items, productsById) => {
+export const normalizeOrderItems = (items, productsById) => {
   const normalizedItems = [];
 
   for (const item of items) {
@@ -147,7 +173,62 @@ export const createOrder = async (order, items) => {
     },
   ]);
 
+  await supabase.from('notifications').insert([
+    {
+      user_id: newOrder.user_id,
+      order_id: newOrder.id,
+      title: 'Commande recue',
+      message: `${newOrder.order_number} a bien ete enregistree et attend la confirmation de la boutique.`,
+      type: 'success',
+    },
+  ]);
+
+  invokeEmailFunction({
+    event: 'order_created',
+    orderNumber: newOrder.order_number,
+    customerEmail: newOrder.customer_email,
+    customerName: newOrder.customer_name,
+    total: newOrder.total,
+  });
+
   return { data: newOrder, error: null };
+};
+
+export const createStripeCheckoutSession = async (order, items) => {
+  const inputError = validateOrderInput({ ...order, payment_method: 'cash' });
+  if (inputError) return { data: null, error: { message: inputError } };
+  if (!Array.isArray(items) || items.length === 0) return { data: null, error: { message: 'Le panier est vide.' } };
+
+  const {
+    data: { session },
+    error: sessionError,
+  } = await supabase.auth.getSession();
+
+  if (sessionError) return { data: null, error: sessionError };
+  if (!session?.access_token) return { data: null, error: { message: 'Session utilisateur introuvable.' } };
+
+  const response = await fetch(`${getFunctionsBaseUrl()}/create-stripe-checkout`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      apikey: process.env.REACT_APP_SUPABASE_ANON_KEY,
+      Authorization: `Bearer ${session.access_token}`,
+    },
+    body: JSON.stringify({
+      order,
+      items,
+    }),
+  });
+
+  const payload = await response.json().catch(() => ({}));
+  if (!response.ok) {
+    return {
+      data: null,
+      error: { message: payload.error || 'Impossible de demarrer le paiement Stripe.' },
+    };
+  }
+
+  return { data: payload, error: null };
 };
 
 export const getOrdersByUser = async (userId) => {
@@ -156,4 +237,21 @@ export const getOrdersByUser = async (userId) => {
     .select('*, order_items(*), order_tracking(*)')
     .eq('user_id', userId)
     .order('created_at', { ascending: false });
+};
+
+export const getNotificationsByUser = async (userId) => {
+  return await supabase
+    .from('notifications')
+    .select('*')
+    .eq('user_id', userId)
+    .order('created_at', { ascending: false });
+};
+
+export const markNotificationRead = async (notificationId) => {
+  return await supabase
+    .from('notifications')
+    .update({ read_at: new Date().toISOString() })
+    .eq('id', notificationId)
+    .select()
+    .single();
 };

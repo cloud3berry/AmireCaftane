@@ -53,13 +53,29 @@ Default ports:
 - client: `3000`
 - admin: `3001`
 
-### 3. Set up the database
+### 3. Run tests
+
+Storefront:
+
+```powershell
+cd client
+npm test
+```
+
+Admin dashboard:
+
+```powershell
+cd admin
+npm test
+```
+
+### 4. Set up the database
 
 Open Supabase SQL Editor and run the contents of `schema.sql`.
 
 After creating your first account, promote it to admin with the SQL noted at the end of `schema.sql`.
 
-### 4. Start the apps
+### 5. Start the apps
 
 Storefront:
 
@@ -99,3 +115,14 @@ The next major work areas are tracked in [`PRODUCTION_ROADMAP.md`](./PRODUCTION_
 - backend hardening
 - payments and notifications
 - testing and deployment
+
+Deployment-specific guidance now lives in [`DEPLOYMENT_GUIDE.md`](./DEPLOYMENT_GUIDE.md).
+
+Launch-specific operational steps now live in:
+
+- [`ADMIN_BOOTSTRAP.sql`](./ADMIN_BOOTSTRAP.sql)
+- [`LAUNCH_CHECKLIST.md`](./LAUNCH_CHECKLIST.md)
+- [`PAYMENTS_SETUP.md`](./PAYMENTS_SETUP.md)
+- [`HOSTING_CHECKLIST.md`](./HOSTING_CHECKLIST.md)
+- [`EMAIL_SETUP.md`](./EMAIL_SETUP.md)
+website about traditional moroccan clothes 

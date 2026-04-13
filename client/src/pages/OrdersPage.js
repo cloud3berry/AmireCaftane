@@ -15,6 +15,45 @@ const STEP_LABELS = {
   delivered: 'Livree',
 };
 
+const printInvoice = (order) => {
+  const invoiceWindow = window.open('', '_blank', 'width=900,height=800');
+  if (!invoiceWindow) return;
+
+  const rows = (order.order_items || [])
+    .map((item) => `<tr><td>${item.title}</td><td>${item.size || '-'}</td><td>${item.quantity}</td><td>${item.subtotal} MAD</td></tr>`)
+    .join('');
+
+  invoiceWindow.document.write(`
+    <html>
+      <head>
+        <title>${order.order_number}</title>
+        <style>
+          body { font-family: Arial, sans-serif; padding: 32px; color: #1f1f1f; }
+          h1, h2 { margin: 0 0 12px; }
+          table { width: 100%; border-collapse: collapse; margin-top: 18px; }
+          th, td { border-bottom: 1px solid #ddd; padding: 10px; text-align: left; }
+          .meta { margin-top: 18px; color: #555; }
+        </style>
+      </head>
+      <body>
+        <h1>Amir El Caftane</h1>
+        <h2>Recapitulatif de commande ${order.order_number}</h2>
+        <div class="meta">Date: ${new Date(order.created_at).toLocaleDateString('fr-MA')}</div>
+        <div class="meta">Client: ${order.customer_name}</div>
+        <div class="meta">Adresse: ${order.delivery_address}, ${order.delivery_city}</div>
+        <table>
+          <thead><tr><th>Article</th><th>Taille</th><th>Qte</th><th>Montant</th></tr></thead>
+          <tbody>${rows}</tbody>
+        </table>
+        <div class="meta"><strong>Total:</strong> ${order.total} MAD</div>
+      </body>
+    </html>
+  `);
+  invoiceWindow.document.close();
+  invoiceWindow.focus();
+  invoiceWindow.print();
+};
+
 const OrdersPage = () => {
   const { user } = useAuth();
   const { dark, setPage } = useApp();
@@ -50,8 +89,14 @@ const OrdersPage = () => {
 
   return (
     <div style={{ padding: '88px 40px 60px', background: s.bg, minHeight: '100vh' }}>
-      <div style={{ maxWidth: 1100, margin: '0 auto' }}>
-        <h1 style={{ fontFamily: "'Playfair Display',serif", fontSize: 38, color: s.text, marginBottom: 32 }}>Mes Commandes</h1>
+      <div style={{ maxWidth: 1150, margin: '0 auto' }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'end', marginBottom: 32 }}>
+          <div>
+            <div style={{ color: s.gold, fontSize: 11, letterSpacing: 4, textTransform: 'uppercase', marginBottom: 10 }}>Suivi client</div>
+            <h1 style={{ fontFamily: "'Cormorant Garamond',serif", fontSize: 52, color: s.text }}>Mes Commandes</h1>
+          </div>
+          <div style={{ color: s.textMuted, fontSize: 14 }}>{orders.length} commande(s)</div>
+        </div>
 
         {orders.length === 0 ? (
           <div style={{ textAlign: 'center', padding: '80px 0' }}>
@@ -62,17 +107,11 @@ const OrdersPage = () => {
         ) : (
           <div style={{ display: 'grid', gridTemplateColumns: selected ? '380px 1fr' : '1fr', gap: 22, alignItems: 'start' }}>
             <div>
-              {orders.map(order => (
+              {orders.map((order) => (
                 <div
                   key={order.id}
                   onClick={() => setSelected(selected?.id === order.id ? null : order)}
-                  style={{ background: s.card, border: `1.5px solid ${selected?.id === order.id ? s.gold : s.cardBorder}`, borderRadius: 14, padding: 20, marginBottom: 12, cursor: 'pointer', transition: 'border-color .2s' }}
-                  onMouseEnter={e => {
-                    if (selected?.id !== order.id) e.currentTarget.style.borderColor = `${s.gold}60`;
-                  }}
-                  onMouseLeave={e => {
-                    if (selected?.id !== order.id) e.currentTarget.style.borderColor = s.cardBorder;
-                  }}
+                  style={{ background: s.card, border: `1.5px solid ${selected?.id === order.id ? s.gold : s.cardBorder}`, borderRadius: 18, padding: 20, marginBottom: 12, cursor: 'pointer', transition: 'border-color .2s', boxShadow: s.shadow }}
                 >
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
                     <div>
@@ -90,67 +129,95 @@ const OrdersPage = () => {
             </div>
 
             {selected && (
-              <div style={{ background: s.card, border: `1px solid ${s.cardBorder}`, borderRadius: 16, padding: 28 }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 20 }}>
-                  <h2 style={{ color: s.text, fontSize: 20 }}>{selected.order_number}</h2>
-                  <button onClick={() => setSelected(null)} style={{ background: 'transparent', border: 'none', color: s.textMuted, cursor: 'pointer', fontSize: 20 }}>X</button>
+              <div style={{ background: s.card, border: `1px solid ${s.cardBorder}`, borderRadius: 20, padding: 28, boxShadow: s.shadow }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 20, alignItems: 'center' }}>
+                  <div>
+                    <h2 style={{ color: s.text, fontSize: 24, marginBottom: 6 }}>{selected.order_number}</h2>
+                    <StatusBadge status={selected.status} />
+                  </div>
+                  <div style={{ display: 'flex', gap: 10 }}>
+                    <Btn variant="outline" onClick={() => printInvoice(selected)}>Imprimer</Btn>
+                    <button onClick={() => setSelected(null)} style={{ background: 'transparent', border: 'none', color: s.textMuted, cursor: 'pointer', fontSize: 20 }}>X</button>
+                  </div>
                 </div>
-                <StatusBadge status={selected.status} />
+
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3,1fr)', gap: 12, marginBottom: 22 }}>
+                  {[
+                    ['Paiement', selected.payment_method === 'cash' ? 'Paiement a la livraison' : selected.payment_method?.toUpperCase()],
+                    ['Statut paiement', selected.payment_status || 'pending'],
+                    ['Date', new Date(selected.created_at).toLocaleDateString('fr-MA')],
+                  ].map(([label, value]) => (
+                    <div key={label} style={{ background: s.bg2, borderRadius: 14, padding: 14, border: `1px solid ${s.cardBorder}` }}>
+                      <div style={{ color: s.textMuted, fontSize: 11, letterSpacing: '.08em', textTransform: 'uppercase', marginBottom: 6 }}>{label}</div>
+                      <div style={{ color: s.text, fontWeight: 700 }}>{value}</div>
+                    </div>
+                  ))}
+                </div>
 
                 <div style={{ margin: '24px 0' }}>
                   <div style={{ display: 'flex', alignItems: 'center', overflowX: 'auto', gap: 0, marginBottom: 20 }}>
-                    {STEPS.map((step, i) => {
+                    {STEPS.map((step, index) => {
                       const currentIdx = STEPS.indexOf(selected.status);
-                      const done = i <= currentIdx;
+                      const done = index <= currentIdx;
                       return (
-                        <div key={step} style={{ display: 'flex', alignItems: 'center', flex: i < STEPS.length - 1 ? 1 : 'none' }}>
+                        <div key={step} style={{ display: 'flex', alignItems: 'center', flex: index < STEPS.length - 1 ? 1 : 'none' }}>
                           <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', minWidth: 60 }}>
-                            <div style={{ width: 32, height: 32, borderRadius: '50%', background: done ? `linear-gradient(135deg,${s.gold},${s.goldDark})` : s.bg3, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 13, fontWeight: 800, color: done ? '#000' : s.textMuted }}>
-                              {done ? 'OK' : i + 1}
+                            <div style={{ width: 34, height: 34, borderRadius: '50%', background: done ? `linear-gradient(135deg,${s.gold},${s.goldDark})` : s.bg3, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 13, fontWeight: 800, color: done ? '#000' : s.textMuted }}>
+                              {done ? 'OK' : index + 1}
                             </div>
-                            <div style={{ fontSize: 9, marginTop: 4, color: done ? s.gold : s.textMuted, textAlign: 'center', fontWeight: done ? 700 : 400 }}>{STEP_LABELS[step]}</div>
+                            <div style={{ fontSize: 10, marginTop: 6, color: done ? s.gold : s.textMuted, textAlign: 'center', fontWeight: done ? 700 : 400 }}>{STEP_LABELS[step]}</div>
                           </div>
-                          {i < STEPS.length - 1 && <div style={{ flex: 1, height: 2, background: i < STEPS.indexOf(selected.status) ? s.gold : s.bg3, margin: '0 2px', marginBottom: 18 }} />}
+                          {index < STEPS.length - 1 && <div style={{ flex: 1, height: 2, background: index < currentIdx ? s.gold : s.bg3, margin: '0 2px', marginBottom: 18 }} />}
                         </div>
                       );
                     })}
                   </div>
 
-                  {[...(selected.order_tracking || [])].reverse().map((t, i) => (
-                    <div key={t.id} style={{ display: 'flex', gap: 12, marginBottom: 10 }}>
-                      <div style={{ width: 8, height: 8, borderRadius: '50%', background: i === 0 ? s.gold : '#444', marginTop: 5, flexShrink: 0 }} />
+                  {[...(selected.order_tracking || [])].reverse().map((tracking, index) => (
+                    <div key={tracking.id} style={{ display: 'flex', gap: 12, marginBottom: 12 }}>
+                      <div style={{ width: 8, height: 8, borderRadius: '50%', background: index === 0 ? s.gold : '#444', marginTop: 6, flexShrink: 0 }} />
                       <div>
-                        <div style={{ fontSize: 13, fontWeight: 600, color: i === 0 ? s.gold : s.textMuted }}>{STEP_LABELS[t.status] || t.status}</div>
-                        <div style={{ fontSize: 12, color: s.textMuted }}>{t.message}</div>
-                        <div style={{ fontSize: 11, color: '#555' }}>{new Date(t.created_at).toLocaleString('fr-MA')}</div>
+                        <div style={{ fontSize: 13, fontWeight: 700, color: index === 0 ? s.gold : s.text }}>{STEP_LABELS[tracking.status] || tracking.status}</div>
+                        <div style={{ fontSize: 13, color: s.textMuted, lineHeight: 1.7 }}>{tracking.message}</div>
+                        <div style={{ fontSize: 11, color: '#777' }}>{new Date(tracking.created_at).toLocaleString('fr-MA')}</div>
                       </div>
                     </div>
                   ))}
                 </div>
 
-                <div style={{ background: s.bg2, borderRadius: 12, padding: 24, textAlign: 'center', border: `1px solid ${s.cardBorder}`, marginBottom: 20 }}>
-                  <div style={{ fontSize: 32 }}>GPS</div>
-                  <div style={{ color: s.textMuted, fontSize: 13, marginTop: 8 }}>Suivi GPS disponible des l'expedition</div>
-                </div>
-
-                <div style={{ fontWeight: 700, color: s.text, marginBottom: 10 }}>Articles</div>
-                {selected.order_items?.map(item => (
-                  <div key={item.id} style={{ display: 'flex', justifyContent: 'space-between', padding: '8px 0', borderBottom: `1px solid ${s.cardBorder}`, fontSize: 13 }}>
-                    <div>
-                      <div style={{ color: s.text, fontWeight: 600 }}>{item.title}</div>
-                      <div style={{ color: s.textMuted, fontSize: 11 }}>Taille: {item.size} · Qte: {item.quantity}</div>
+                <div style={{ display: 'grid', gridTemplateColumns: '1.2fr .8fr', gap: 16 }}>
+                  <div style={{ background: s.bg2, borderRadius: 16, padding: 18, border: `1px solid ${s.cardBorder}` }}>
+                    <div style={{ fontWeight: 700, color: s.text, marginBottom: 10 }}>Articles</div>
+                    {selected.order_items?.map((item) => (
+                      <div key={item.id} style={{ display: 'flex', justifyContent: 'space-between', padding: '10px 0', borderBottom: `1px solid ${s.cardBorder}`, fontSize: 13 }}>
+                        <div>
+                          <div style={{ color: s.text, fontWeight: 700 }}>{item.title}</div>
+                          <div style={{ color: s.textMuted, fontSize: 11 }}>Taille: {item.size || '-'} - Couleur: {item.color || '-'} - Qte: {item.quantity}</div>
+                        </div>
+                        <div style={{ color: s.gold, fontWeight: 700 }}>{item.subtotal} MAD</div>
+                      </div>
+                    ))}
+                    <div style={{ display: 'flex', justifyContent: 'space-between', fontWeight: 900, fontSize: 18, color: s.gold, marginTop: 12 }}>
+                      <span>Total</span><span>{selected.total} MAD</span>
                     </div>
-                    <div style={{ color: s.gold, fontWeight: 700 }}>{item.subtotal} MAD</div>
                   </div>
-                ))}
-                <div style={{ display: 'flex', justifyContent: 'space-between', fontWeight: 900, fontSize: 18, color: s.gold, marginTop: 10 }}>
-                  <span>Total</span><span>{selected.total} MAD</span>
-                </div>
 
-                <div style={{ marginTop: 16, background: s.bg2, borderRadius: 10, padding: 14, fontSize: 12, color: s.textMuted }}>
-                  <div>{selected.delivery_address}, {selected.delivery_city}</div>
-                  {selected.event_date && <div style={{ marginTop: 3 }}>Evenement: {new Date(selected.event_date).toLocaleDateString('fr-MA')}</div>}
-                  <div style={{ marginTop: 3 }}>{selected.payment_method === 'cash' ? 'Paiement a la livraison' : selected.payment_method?.toUpperCase()}</div>
+                  <div style={{ background: s.bg2, borderRadius: 16, padding: 18, border: `1px solid ${s.cardBorder}` }}>
+                    <div style={{ fontWeight: 700, color: s.text, marginBottom: 10 }}>Livraison</div>
+                    <div style={{ color: s.textMuted, fontSize: 13, lineHeight: 1.8 }}>
+                      <div>{selected.customer_name}</div>
+                      <div>{selected.delivery_address}</div>
+                      <div>{selected.delivery_city}</div>
+                      <div>{selected.customer_phone}</div>
+                      {selected.event_date && <div>Evenement: {new Date(selected.event_date).toLocaleDateString('fr-MA')}</div>}
+                    </div>
+                    {selected.notes && (
+                      <div style={{ marginTop: 14 }}>
+                        <div style={{ color: s.text, fontWeight: 700, marginBottom: 6 }}>Notes</div>
+                        <div style={{ color: s.textMuted, fontSize: 13, lineHeight: 1.7 }}>{selected.notes}</div>
+                      </div>
+                    )}
+                  </div>
                 </div>
               </div>
             )}
